@@ -1,0 +1,34 @@
+name: core-api-gateway
+version: 1.0.0
+resources:
+  - path: /api/v1/users
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/users
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/products
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/products/{id}
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/orders
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/orders
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/analytics
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/health
+    method: GET
+    upstream: http://localhost:9001
