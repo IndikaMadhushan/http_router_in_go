@@ -1,4 +1,3 @@
-// main.go
 package main
 
 import (
@@ -33,10 +32,9 @@ func createProxyHandler(upstream string) http.HandlerFunc {
 
 	proxy := httputil.NewSingleHostReverseProxy(targetURL)
 
-	// Tune HTTP Transport connection pooling for high throughput
 	proxy.Transport = &http.Transport{
-		MaxIdleConns:        2000,
-		MaxIdleConnsPerHost: 1000,
+		MaxIdleConns:        100,
+		MaxIdleConnsPerHost: 100,
 		IdleConnTimeout:     90 * time.Second,
 	}
 
