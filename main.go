@@ -33,8 +33,8 @@ func createProxyHandler(upstream string) http.HandlerFunc {
 	proxy := httputil.NewSingleHostReverseProxy(targetURL)
 
 	proxy.Transport = &http.Transport{
-		MaxIdleConns:        100,
-		MaxIdleConnsPerHost: 100,
+		MaxIdleConns:        1000,
+		MaxIdleConnsPerHost: 1000,
 		IdleConnTimeout:     90 * time.Second,
 	}
 
