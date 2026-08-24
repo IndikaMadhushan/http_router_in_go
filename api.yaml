@@ -39,3 +39,4 @@ resources:
   - path: /api/v1/health
     method: GET
     upstream: http://localhost:9001
+    policies: []
