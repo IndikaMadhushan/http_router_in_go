@@ -91,7 +91,7 @@ func createProxyHandler(resource Resource, engine *PolicyEngine) http.HandlerFun
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 1. Evaluate attached policies
+		//  Evaluate attached policies
 		for _, policyName := range resource.Policies {
 			if err := engine.Evaluate(policyName, r); err != nil {
 				http.Error(w, fmt.Sprintf(`{"error": "%s"}`, err.Error()), http.StatusUnauthorized)
@@ -99,7 +99,7 @@ func createProxyHandler(resource Resource, engine *PolicyEngine) http.HandlerFun
 			}
 		}
 
-		// 2. Proxy request if all policies pass
+		// Proxy request if all policies pass
 		proxy.ServeHTTP(w, r)
 	}
 }
