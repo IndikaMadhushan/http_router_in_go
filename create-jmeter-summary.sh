@@ -16,6 +16,10 @@ default_input="results.jtl"
 default_filename="summary.csv"
 input="$default_input"
 filename="$default_filename"
+# Samples within the first warmup_secs after the test's first request are
+# excluded from every statistic (ramp-up, JIT, connection establishment),
+# including the Gateway/System CPU columns merged from capture-metrics.sh.
+warmup_secs=180
 # CPU/memory metrics captured by capture-metrics.sh. When present (explicitly
 # or auto-detected next to the JTL), Gateway/System CPU columns are appended.
 metrics=""
@@ -86,6 +90,8 @@ pct_label_file="${tmpdir}/pct_labels.txt"
 pct_total_file="${tmpdir}/pct_total.txt"
 pct_label_lat_file="${tmpdir}/pct_labels_lat.txt"
 pct_total_lat_file="${tmpdir}/pct_total_lat.txt"
+cutoff_file="${tmpdir}/cutoff.txt"
+warmup_ms=$((warmup_secs * 1000))
 
 # JMeter writes CRLF line endings and quotes fields containing special
 # characters (e.g. error messages with commas). Remove commas inside quoted
@@ -94,28 +100,30 @@ clean() {
     sed -E -e ':loop' -e 's/("[^"]*),([^"]*")/\1\2/g' -e 'tloop' "$input"
 }
 
+# All extractors drop samples older than $1 (epoch ms warm-up cutoff).
 extract_rows() {
-    awk -F',' 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); print $2 "," $3}'
+    awk -F',' -v cut="${1:-0}" 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); if ($1 + 0 < cut) next; print $2 "," $3}'
 }
 
 extract_elapsed() {
-    awk -F',' 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); print $2}'
+    awk -F',' -v cut="${1:-0}" 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); if ($1 + 0 < cut) next; print $2}'
 }
 
 extract_latency_rows() {
-    awk -F',' 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); print $15 "," $3}'
+    awk -F',' -v cut="${1:-0}" 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); if ($1 + 0 < cut) next; print $15 "," $3}'
 }
 
 extract_latency() {
-    awk -F',' 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); print $15}'
+    awk -F',' -v cut="${1:-0}" 'NR == 1 && $1 !~ /^[0-9]+$/ {next} {sub(/\r$/, ""); if ($1 + 0 < cut) next; print $15}'
 }
 
 echo "Reading results from ${input}..."
 
 # Pass 1: per-label counters (count, errors, sum, sum of squares, min, max,
 # start/end timestamps, received/sent bytes, latency and connect time sums).
-# "__TOTAL__" aggregates all labels.
-clean | awk -F',' '
+# "__TOTAL__" aggregates all labels. The first valid sample defines T0; the
+# first warmup_ms after it are excluded from every statistic.
+clean | awk -F',' -v cutoff_file="$cutoff_file" -v warmup_ms="$warmup_ms" '
     NR == 1 && $1 !~ /^[0-9]+$/ { next }
     {
         sub(/\r$/, "")
@@ -123,6 +131,14 @@ clean | awk -F',' '
         if (nf < 11) next
         elapsed = f[2] + 0
         ts      = f[1] + 0
+        if (t0 == 0) {
+            t0 = ts
+            cutoff = t0 + warmup_ms
+            printf "%d\n", cutoff > cutoff_file
+        }
+        seen++
+        if (ts < cutoff) next
+        kept++
         bytes   = f[10] + 0
         sent    = f[11] + 0
         ok      = (f[8] == "true")
@@ -146,6 +162,8 @@ clean | awk -F',' '
         if (nf >= 17 && f[17] != "") cnn[l] += f[17] + 0
     }
     END {
+        if (seen > 0 && kept == 0)
+            printf "All %d samples fell within the %d s warm-up window.\n", seen, warmup_ms / 1000 > "/dev/stderr"
         for (l in cnt)
             printf "%s|%d|%d|%f|%f|%f|%f|%d|%d|%f|%d|%f|%f\n", \
                 l, cnt[l], err[l] + 0, sum[l], ssq[l], mn[l], mx[l], st[l], en[l], rcv[l], snt[l] + 0, lat[l] + 0, cnn[l] + 0
@@ -156,9 +174,12 @@ if [[ ! -s $stats_file ]]; then
     exit 1
 fi
 
+cutoff=$(cat "$cutoff_file" 2>/dev/null) || cutoff=0
+echo "Excluding first ${warmup_secs}s as warm-up (samples before epoch ms ${cutoff})."
+
 # Pass 2a: nearest-rank percentiles per label. Target ranks are known from
 # pass 1, so the sorted stream only needs a single O(1)-memory sweep.
-clean | extract_rows | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$stats_file" '
+clean | extract_rows "$cutoff" | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$stats_file" '
     function ceil(x) { r = int(x); return (r < x) ? r + 1 : r }
     BEGIN {
         while ((getline line < stats) > 0) {
@@ -193,7 +214,7 @@ clean | extract_rows | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$stats_file
 p2=$!
 
 # Pass 2b: nearest-rank percentiles for the aggregate "Total" row.
-clean | extract_elapsed | sort -n | awk -v stats="$stats_file" '
+clean | extract_elapsed "$cutoff" | sort -n | awk -v stats="$stats_file" '
     function ceil(x) { r = int(x); return (r < x) ? r + 1 : r }
     BEGIN {
         c = 0
@@ -222,7 +243,7 @@ clean | extract_elapsed | sort -n | awk -v stats="$stats_file" '
 p3=$!
 
 # Pass 2c: nearest-rank latency percentiles (P90/P99) per label.
-clean | extract_latency_rows | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$stats_file" '
+clean | extract_latency_rows "$cutoff" | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$stats_file" '
     function ceil(x) { r = int(x); return (r < x) ? r + 1 : r }
     BEGIN {
         while ((getline line < stats) > 0) {
@@ -249,7 +270,7 @@ clean | extract_latency_rows | sort -t',' -k2,2 -k1,1n | awk -F',' -v stats="$st
 p4=$!
 
 # Pass 2d: nearest-rank latency percentiles for the aggregate "Total" row.
-clean | extract_latency | sort -n | awk -v stats="$stats_file" '
+clean | extract_latency "$cutoff" | sort -n | awk -v stats="$stats_file" '
     function ceil(x) { r = int(x); return (r < x) ? r + 1 : r }
     BEGIN {
         c = 0
@@ -396,3 +417,4 @@ awk -v stats="$stats_file" -v pl="$pct_label_file" -v pt="$pct_total_file" -v pl
 ' >"$filename"
 
 echo "Wrote summary statistics to $filename."
+
