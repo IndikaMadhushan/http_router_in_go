@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	secret := []byte("my-secret-key-for-gateway-123456")
+	secret := []byte("my-super-secret-key-12345")
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"1234567890","name":"Test User","admin":true}`))
 
