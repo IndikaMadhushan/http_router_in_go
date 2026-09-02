@@ -1,34 +1,34 @@
-apiVersion: gateway.api-platform.wso2.com/v1
-kind: RestApi
-metadata:
-  name: core-api-v1.0
-  annotations:
-    gateway.api-platform.wso2.com/artifact-id: 019d953f-d386-7a64-4444-1869a28292e0
-    gateway.api-platform.wso2.com/project-id: default
-spec:
-  displayName: Core API
-  version: v1.0
-  context: /api/v1
-  upstream:
-    main:
-      url: http://localhost:9001
-  policies:
-    - name: jwt-auth
-      version: v1
-  operations:
-    - method: GET
-      path: /users
-    - method: POST
-      path: /users
-    - method: GET
-      path: /products
-    - method: GET
-      path: /products/{id}
-    - method: GET
-      path: /orders
-    - method: POST
-      path: /orders
-    - method: GET
-      path: /analytics
-    - method: GET
-      path: /health
+name: core-api-gateway
+version: 1.0.0
+resources:
+  - path: /api/v1/users
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/users
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/products
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/products/{id}
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/orders
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/orders
+    method: POST
+    upstream: http://localhost:9001
+
+  - path: /api/v1/analytics
+    method: GET
+    upstream: http://localhost:9001
+
+  - path: /api/v1/health
+    method: GET
+    upstream: http://localhost:9001
