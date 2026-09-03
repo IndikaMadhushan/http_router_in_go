@@ -1,0 +1,23 @@
+# Stage 1: Build binary
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd/ ./cmd/
+
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /mock-backend ./cmd/mock-backend/main.go
+
+# Stage 2: Minimal production runtime
+FROM alpine:3.19
+
+WORKDIR /app
+
+COPY --from=builder /mock-backend .
+
+# Expose the port your Mock Backend listens on (e.g., 8081)
+EXPOSE 8081
+
+CMD ["./mock-backend"]

@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-backend-deployment
+  labels:
+    app: mock-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-backend
+  template:
+    metadata:
+      labels:
+        app: mock-backend
+    spec:
+      containers:
+      - name: mock-backend
+        image: indikamadhushan/mock-backend:latest
+        ports:
+        - containerPort: 8081
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-backend-service
+spec:
+  type: ClusterIP
+  selector:
+    app: mock-backend
+  ports:
+  - port: 8081
+    targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-gateway-deployment
+  labels:
+    app: go-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: go-gateway
+  template:
+    metadata:
+      labels:
+        app: go-gateway
+    spec:
+      containers:
+      - name: go-gateway
+        image: indikamadhushan/go-gateway:v1.0.1
+        ports:
+        - containerPort: 8080
+        env:
+        - name: BACKEND_URL
+          value: "http://mock-backend-service:8081"
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-gateway-service
+spec:
+  # Exposes gateway to external JMeter EC2 instances
+  type: LoadBalancer 
+  selector:
+    app: go-gateway
+  ports:
+  - port: 8080
+    targetPort: 8080

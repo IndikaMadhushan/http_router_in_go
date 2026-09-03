@@ -2,19 +2,26 @@ apiVersion: gateway.api-platform.wso2.com/v1
 kind: RestApi
 metadata:
   name: core-api-v1.0
-  annotations:
-    gateway.api-platform.wso2.com/artifact-id: 019d953f-d386-7a64-4444-1869a28292e0
-    gateway.api-platform.wso2.com/project-id: default
 spec:
   displayName: Core API
   version: v1.0
   context: /api/v1
   upstream:
     main:
-      url: http://localhost:9001
+      url: http://mock-backend-service:8081
   policies:
     - name: jwt-auth
       version: v1
+      params:
+        headerName: Authorization
+        authHeaderPrefix: Bearer
+        forwardToken: true
+        forwardedTokenHeader: x-forwarded-authorization
+        forwardTokenStripScheme: false
+        claimMappings:
+          sub: X-User-Id
+          name: X-User-Name
+          admin: X-Is-Admin
   operations:
     - method: GET
       path: /users
