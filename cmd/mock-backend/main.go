@@ -8,6 +8,7 @@ import (
 
 func jsonResponse(w http.ResponseWriter, r *http.Request, statusCode int, message string) {
 	// Log injected claim headers from the WSO2 JWT Policy
+	log.Printf("got")
 	log.Printf("[%s %s] Injected Headers -> X-User-Id: %q, X-User-Name: %q, X-Is-Admin: %q, x-forwarded-authorization: %q",
 		r.Method, r.URL.Path,
 		r.Header.Get("X-User-Id"),
@@ -26,6 +27,7 @@ func main() {
 
 	// GET /users
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
+		log.Printf("got 1")
 		jsonResponse(w, r, http.StatusOK, `{"status":"success","resource":"users","action":"list_users","data":[{"id":1,"name":"Alice"}]}`)
 	})
 
@@ -68,5 +70,6 @@ func main() {
 	log.Println("Mock Backend running on http://localhost:9001")
 	if err := http.ListenAndServe(":9001", mux); err != nil {
 		log.Fatalf("Mock server failed: %v", err)
+
 	}
 }

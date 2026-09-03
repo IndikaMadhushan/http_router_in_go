@@ -17,7 +17,7 @@ WORKDIR /app
 
 COPY --from=builder /mock-backend .
 
-# Expose the port your Mock Backend listens on (e.g., 8081)
-EXPOSE 8081
+# Expose the port your Mock Backend listens on 
+EXPOSE 9001
 
 CMD ["./mock-backend"]

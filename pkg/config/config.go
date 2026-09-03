@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"os"
 
 	"gopkg.in/yaml.v3"
@@ -59,6 +60,8 @@ func LoadConfig(filePath string) (*RestApiCRD, error) {
 	if err := yaml.Unmarshal(file, &crd); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal YAML: %w", err)
 	}
+
+	log.Printf("config loaded")
 
 	return &crd, nil
 }

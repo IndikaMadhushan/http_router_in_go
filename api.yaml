@@ -8,7 +8,9 @@ spec:
   context: /api/v1
   upstream:
     main:
-      url: http://mock-backend-service:8081
+      url: http://mock-backend-service:9001
+ #     url: http://localhost:9001
+
   policies:
     - name: jwt-auth
       version: v1

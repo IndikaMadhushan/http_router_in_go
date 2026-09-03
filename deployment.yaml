@@ -16,9 +16,9 @@ spec:
     spec:
       containers:
       - name: mock-backend
-        image: indikamadhushan/mock-backend:latest
+        image: indikamadhushan/mock-backend:v1.0.1
         ports:
-        - containerPort: 8081
+        - containerPort: 9001
         resources:
           requests:
             cpu: "2"
@@ -36,8 +36,8 @@ spec:
   selector:
     app: mock-backend
   ports:
-  - port: 8081
-    targetPort: 8081
+  - port: 9001
+    targetPort: 9001
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -62,7 +62,7 @@ spec:
         - containerPort: 8080
         env:
         - name: BACKEND_URL
-          value: "http://mock-backend-service:8081"
+          value: "http://mock-backend-service:9001"
         resources:
           requests:
             cpu: "2"
