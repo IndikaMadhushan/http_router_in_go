@@ -75,11 +75,13 @@ apiVersion: v1
 kind: Service
 metadata:
   name: go-gateway-service
+  annotations:
+    # Forces AWS to create a public, internet-facing load balancer
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing" 
 spec:
-  # Exposes gateway to external JMeter EC2 instances
-  type: LoadBalancer 
+  type: LoadBalancer
   selector:
     app: go-gateway
   ports:
-  - port: 8080
-    targetPort: 8080
+    - port: 8080
+      targetPort: 8080
