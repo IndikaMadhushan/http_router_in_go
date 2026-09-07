@@ -8,22 +8,26 @@ spec:
   context: /api/v1
   upstream:
     main:
-      # url: http://mock-backend-service:9001
-     url: http://localhost:9001
-
+      url: http://localhost:9001
   policies:
     - name: jwt-auth
       version: v1
       params:
         headerName: Authorization
-        authHeaderPrefix: Bearer
-        forwardToken: true
-        forwardedTokenHeader: x-forwarded-authorization
-        forwardTokenStripScheme: false
+        authHeaderScheme: Bearer
+        validateIssuer: false
+        tokenCaching: true
+        tokenCacheTtl: 5m
         claimMappings:
           sub: X-User-Id
           name: X-User-Name
-          admin: X-Is-Admin
+          role: X-User-Role
+        keyManagers:
+          - name: default-key-manager
+            issuer: https://auth.example.com
+            jwks:
+              local:
+                certificatePath: certs/public.pem
   operations:
     - method: GET
       path: /users
@@ -41,3 +45,47 @@ spec:
       path: /analytics
     - method: GET
       path: /health
+
+# apiVersion: gateway.api-platform.wso2.com/v1
+# kind: RestApi
+# metadata:
+#   name: core-api-v1.0
+# spec:
+#   displayName: Core API
+#   version: v1.0
+#   context: /api/v1
+#   upstream:
+#     main:
+#       # url: http://mock-backend-service:9001
+#      url: http://localhost:9001
+
+#   policies:
+#     - name: jwt-auth
+#       version: v1
+#       params:
+#         headerName: Authorization
+#         authHeaderPrefix: Bearer
+#         forwardToken: true
+#         forwardedTokenHeader: x-forwarded-authorization
+#         forwardTokenStripScheme: false
+#         claimMappings:
+#           sub: X-User-Id
+#           name: X-User-Name
+#           admin: X-Is-Admin
+#   operations:
+#     - method: GET
+#       path: /users
+#     - method: POST
+#       path: /users
+#     - method: GET
+#       path: /products
+#     - method: GET
+#       path: /products/{id}
+#     - method: GET
+#       path: /orders
+#     - method: POST
+#       path: /orders
+#     - method: GET
+#       path: /analytics
+#     - method: GET
+#       path: /health

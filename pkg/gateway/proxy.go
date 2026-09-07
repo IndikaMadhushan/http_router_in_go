@@ -22,7 +22,7 @@ func joinPaths(base, rel string) string {
 	return base + "/" + rel
 }
 
-func createProxyHandler(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy) http.HandlerFunc {
+func createProxyHandler(crd *config.RestApiCRD, jwtPolicy *policy.JwtAuthPolicy) http.HandlerFunc {
 	upstreamURL, err := url.Parse(crd.Spec.Upstream.Main.URL)
 	if err != nil {
 		log.Fatalf("Invalid upstream URL %s: %v", crd.Spec.Upstream.Main.URL, err)
@@ -37,38 +37,45 @@ func createProxyHandler(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy)
 			IdleConnTimeout:     90 * time.Second,
 		},
 		Rewrite: func(r *httputil.ProxyRequest) {
-			log.Printf("intercept the request before sending to upstream")
-			//set upstream URL
 			r.SetURL(upstreamURL)
-			//strip api context prefix
 			relPath := strings.TrimPrefix(r.In.URL.Path, apiContext)
-			//append relavant path to upstream base path
 			r.Out.URL.Path = joinPaths(upstreamURL.Path, relPath)
-			log.Printf("out our set")
+			r.Out.URL.RawQuery = r.In.URL.RawQuery
 		},
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("before the policy application")
-		//evaluate attached policies
+		reqCtx := policy.NewRequestHeaderContext(crd.Metadata.Name, crd.Spec.DisplayName, r)
+
 		for _, p := range crd.Spec.Policies {
 			if p.Name == "jwt-auth" {
-				if err := jwtPolicy.Evaluate(p, r); err != nil {
-					http.Error(w, fmt.Sprintf(`{"error": "%s"}`, err.Error()), http.StatusUnauthorized)
+				action := jwtPolicy.OnRequestHeaders(r.Context(), reqCtx, p.Params)
+
+				switch act := action.(type) {
+				case policy.ImmediateResponse:
+					for k, v := range act.Headers {
+						w.Header().Set(k, v)
+					}
+					w.WriteHeader(act.StatusCode)
+					w.Write(act.Body)
 					return
+
+				case policy.UpstreamRequestHeaderModifications:
+					for _, name := range act.HeadersToRemove {
+						r.Header.Del(name)
+					}
+					for name, val := range act.HeadersToSet {
+						r.Header.Set(name, val)
+					}
 				}
 			}
-			log.Printf("policy applied: %s", p.Name)
 		}
-		log.Printf("after the policy application")
 
-		//reverse proxy the request to the upstream service
 		proxy.ServeHTTP(w, r)
 	}
 }
 
-// NewRouter constructs the Go 1.22 ServeMux routing table
-func NewRouter(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy) *http.ServeMux {
+func NewRouter(crd *config.RestApiCRD, jwtPolicy *policy.JwtAuthPolicy) *http.ServeMux {
 	mux := http.NewServeMux()
 	handler := createProxyHandler(crd, jwtPolicy)
 	apiContext := strings.TrimSuffix(crd.Spec.Context, "/")
