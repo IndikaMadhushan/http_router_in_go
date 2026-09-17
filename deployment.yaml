@@ -14,30 +14,46 @@ spec:
       labels:
         app: mock-backend
     spec:
+      nodeSelector:
+        node.kubernetes.io/instance-type: c5.2xlarge
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                - go-gateway
+            topologyKey: "kubernetes.io/hostname"
       containers:
       - name: mock-backend
-        image: indikamadhushan/mock-backend:v1.0.1
+        image: indikamadhushan/netty-http-echo-service:0.1.1
         ports:
-        - containerPort: 9001
+        - containerPort: 8688
         resources:
           requests:
             cpu: "2"
-            memory: "4Gi"
+            memory: "2Gi"
           limits:
             cpu: "2"
-            memory: "4Gi"
+            memory: "2Gi"
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: mock-backend-service
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "external"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: mock-backend
   ports:
-  - port: 9001
-    targetPort: 9001
+  - port: 8688
+    targetPort: 8688
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -55,29 +71,44 @@ spec:
       labels:
         app: go-gateway
     spec:
+      nodeSelector:
+        node.kubernetes.io/instance-type: c5.2xlarge
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                - mock-backend
+            topologyKey: "kubernetes.io/hostname"
       containers:
       - name: go-gateway
-        image: indikamadhushan/go-gateway:v1.0.1
+        image: indikamadhushan/go-gateway:v1.0.5
         ports:
         - containerPort: 8080
         env:
+        - name: GOMAXPROCS
+          value: "4"
         - name: BACKEND_URL
-          value: "http://mock-backend-service:9001"
+          value: "http://mock-backend-service:8688"
         resources:
-          requests:
+          requests: 
             cpu: "2"
-            memory: "4Gi"
+            memory: "2Gi"
           limits:
             cpu: "2"
-            memory: "4Gi"
+            memory: "2Gi"
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: go-gateway-service
   annotations:
-    # Forces AWS to create a public, internet-facing load balancer
-    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing" 
+    service.beta.kubernetes.io/aws-load-balancer-type: "external"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
 spec:
   type: LoadBalancer
   selector:

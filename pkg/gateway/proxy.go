@@ -37,19 +37,18 @@ func createProxyHandler(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy)
 			IdleConnTimeout:     90 * time.Second,
 		},
 		Rewrite: func(r *httputil.ProxyRequest) {
-			log.Printf("intercept the request before sending to upstream")
 			//set upstream URL
 			r.SetURL(upstreamURL)
 			//strip api context prefix
 			relPath := strings.TrimPrefix(r.In.URL.Path, apiContext)
 			//append relavant path to upstream base path
 			r.Out.URL.Path = joinPaths(upstreamURL.Path, relPath)
-			log.Printf("out our set")
+
 		},
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("before the policy application")
+		// log.Printf("before the policy application")
 		//evaluate attached policies
 		for _, p := range crd.Spec.Policies {
 			if p.Name == "jwt-auth" {
@@ -58,10 +57,9 @@ func createProxyHandler(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy)
 					return
 				}
 			}
-			log.Printf("policy applied: %s", p.Name)
 		}
-		log.Printf("after the policy application")
 
+		// log.Printf("after the policy application")
 		//reverse proxy the request to the upstream service
 		proxy.ServeHTTP(w, r)
 	}

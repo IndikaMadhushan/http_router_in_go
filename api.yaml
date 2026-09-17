@@ -8,22 +8,11 @@ spec:
   context: /api/v1
   upstream:
     main:
-      url: http://mock-backend-service:9001
+      url: http://mock-backend-service:8688
  #     url: http://localhost:9001
+      # url: http://localhost:8688
 
-  policies:
-    - name: jwt-auth
-      version: v1
-      params:
-        headerName: Authorization
-        authHeaderPrefix: Bearer
-        forwardToken: true
-        forwardedTokenHeader: x-forwarded-authorization
-        forwardTokenStripScheme: false
-        claimMappings:
-          sub: X-User-Id
-          name: X-User-Name
-          admin: X-Is-Admin
+  policies: []
   operations:
     - method: GET
       path: /users
