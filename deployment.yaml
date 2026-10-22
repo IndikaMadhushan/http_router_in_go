@@ -1,3 +1,17 @@
+# deployment.yaml
+#
+# Kubernetes manifests for the event gateway stack. Contains two workloads,
+# each paired with an AWS NLB-backed LoadBalancer Service:
+#
+#   1. mock-backend  - netty-http-echo-service on port 8688. Acts as the
+#                      upstream that the gateway routes traffic to.
+#   2. go-gateway    - go-gateway on port 8080. Proxies requests to
+#                      the mock backend via the UPSTREAM_URL env var.
+#
+# The two pods are pinned to c5.2xlarge nodes and are scheduled onto
+# separate hosts using required pod anti-affinity, so the gateway and the
+# backend never share a node.
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -85,13 +99,14 @@ spec:
             topologyKey: "kubernetes.io/hostname"
       containers:
       - name: go-gateway
-        image: indikamadhushan/go-gateway:v1.0.5
+        image: indikamadhushan/go-gateway:v1.0.6
+        # image: indikamadhushan/nutcracker-gateway:v2.0.0
         ports:
         - containerPort: 8080
         env:
         - name: GOMAXPROCS
-          value: "4"
-        - name: BACKEND_URL
+          value: "2"
+        - name: UPSTREAM_URL
           value: "http://mock-backend-service:8688"
         resources:
           requests: 

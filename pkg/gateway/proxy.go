@@ -70,7 +70,7 @@ func NewRouter(crd *config.RestApiCRD, jwtPolicy *policy.JWTAuthPolicy) *http.Se
 	mux := http.NewServeMux()
 	handler := createProxyHandler(crd, jwtPolicy)
 	apiContext := strings.TrimSuffix(crd.Spec.Context, "/")
-
+	//registers routers form the spec
 	for _, op := range crd.Spec.Operations {
 		fullPath := joinPaths(apiContext, op.Path)
 		pattern := fmt.Sprintf("%s %s", op.Method, fullPath)
